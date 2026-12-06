@@ -1,177 +1,623 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Kick",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Follow Kick channels: live status, viewers, category, scenes and a widget with thumbnails.",
+    "fr": "Suivez des chaînes Kick : direct, spectateurs, catégorie, scènes et widget avec vignettes.",
+    "de": "Kick-Kanäle verfolgen: Live-Status, Zuschauer, Kategorie, Szenen und Widget mit Vorschaubildern.",
+    "es": "Siga canales de Kick: directo, espectadores, categoría, escenas y widget con miniaturas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-kick:1.0.0",
+  "gladys_version": ">=5.3.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-kick/main/cover.png",
+  "categories": ["leisure", "multimedia", "notifications"],
+  "keywords": [
+    "streaming",
+    "streamer",
+    "stream",
+    "gaming",
+    "video games",
+    "jeux vidéo",
+    "kick.com",
+    "live"
+  ],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Kick application",
+        "fr": "Application Kick",
+        "de": "Kick-Anwendung",
+        "es": "Aplicación de Kick"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "On kick.com, turn on two-factor authentication, then open Settings → Developer and create an app (any redirect URL, e.g. http://localhost; no scope needed). Paste its Client ID and Client Secret below. No Kick account is linked: the integration only reads public data.",
+        "fr": "Sur kick.com, activez la double authentification, puis ouvrez Paramètres → Développeur et créez une application (n'importe quelle URL de redirection, ex. http://localhost ; aucun scope). Collez son Client ID et son Client Secret ci-dessous. Aucun compte Kick n'est lié : l'intégration ne lit que des données publiques.",
+        "de": "Aktiviere auf kick.com die Zwei-Faktor-Authentifizierung, öffne dann Einstellungen → Entwickler und erstelle eine App (beliebige Weiterleitungs-URL, z. B. http://localhost; kein Scope nötig). Füge unten ihre Client-ID und ihr Client-Secret ein. Es wird kein Kick-Konto verknüpft: die Integration liest nur öffentliche Daten.",
+        "es": "En kick.com, active la autenticación en dos pasos, abra Configuración → Desarrollador y cree una aplicación (cualquier URL de redirección, p. ej. http://localhost; sin scope). Pegue abajo su Client ID y su Client Secret. No se vincula ninguna cuenta de Kick: la integración solo lee datos públicos."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://kick.com/settings/developer",
+          "label": {
+            "en": "Kick developer settings",
+            "fr": "Paramètres développeur Kick",
+            "de": "Kick-Entwicklereinstellungen",
+            "es": "Configuración de desarrollador de Kick"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "client_id",
+      "type": "string",
+      "label": {
+        "en": "Client ID",
+        "fr": "Client ID",
+        "de": "Client-ID",
+        "es": "Client ID"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. 01ABCDEFGHJKMNPQRSTVWXYZ00",
+        "fr": "ex. 01ABCDEFGHJKMNPQRSTVWXYZ00",
+        "de": "z. B. 01ABCDEFGHJKMNPQRSTVWXYZ00",
+        "es": "p. ej. 01ABCDEFGHJKMNPQRSTVWXYZ00"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "client_secret",
+      "type": "secret",
+      "label": {
+        "en": "Client Secret",
+        "fr": "Client Secret",
+        "de": "Client-Secret",
+        "es": "Client Secret"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "channels",
+      "type": "string",
+      "label": {
+        "en": "Channels",
+        "fr": "Chaînes",
+        "de": "Kanäle",
+        "es": "Canales"
+      },
+      "description": {
+        "en": "Kick channels to watch, separated by commas (names or kick.com links, 50 at most).",
+        "fr": "Chaînes Kick à suivre, séparées par des virgules (noms ou liens kick.com, 50 au plus).",
+        "de": "Zu beobachtende Kick-Kanäle, durch Kommas getrennt (Namen oder kick.com-Links, höchstens 50).",
+        "es": "Canales de Kick a seguir, separados por comas (nombres o enlaces kick.com, 50 como máximo)."
+      },
+      "placeholder": {
+        "en": "e.g. xqc, https://kick.com/trainwreckstv",
+        "fr": "ex. xqc, https://kick.com/trainwreckstv",
+        "de": "z. B. xqc, https://kick.com/trainwreckstv",
+        "es": "p. ej. xqc, https://kick.com/trainwreckstv"
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": ""
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often Kick is read, in seconds (120 to 3600).",
+        "fr": "Fréquence de lecture de Kick, en secondes (120 à 3600).",
+        "de": "Wie oft Kick abgefragt wird, in Sekunden (120 bis 3600).",
+        "es": "Frecuencia de consulta de Kick, en segundos (120 a 3600)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
+      "default": 120,
+      "min": 120,
       "max": 3600
-    }
-  ],
-  "actions": [
-    {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de funciones"
+      },
+      "description": {
+        "en": "Names given to the features and language of the stream start time, fixed when a device is added.",
+        "fr": "Noms donnés aux fonctionnalités et langue de l'heure de début du direct, figés à l'ajout d'un appareil.",
+        "de": "Namen der Funktionen und Sprache der Startzeit des Streams, festgelegt beim Hinzufügen eines Geräts.",
+        "es": "Nombres de las funciones e idioma de la hora de inicio del directo, fijados al añadir un dispositivo."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
         }
       ]
     }
   ],
+  "actions": [
+    {
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 45
+    }
+  ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "stream_online",
+      "label": {
+        "en": "Kick stream started",
+        "fr": "Direct Kick commencé",
+        "de": "Kick-Stream gestartet",
+        "es": "Directo de Kick iniciado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A watched channel goes live.",
+        "fr": "Une chaîne suivie passe en direct.",
+        "de": "Ein beobachteter Kanal geht live.",
+        "es": "Un canal seguido empieza un directo."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "channel",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "key": "game",
+          "type": "string",
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie",
+            "de": "Kategorie",
+            "es": "Categoría"
+          },
+          "description": {
+            "en": "Only when the stream starts in this category (exact name, e.g. Just Chatting).",
+            "fr": "Seulement si le direct commence dans cette catégorie (nom exact, ex. Just Chatting).",
+            "de": "Nur wenn der Stream in dieser Kategorie startet (genauer Name, z. B. Just Chatting).",
+            "es": "Solo si el directo empieza en esta categoría (nombre exacto, p. ej. Just Chatting)."
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "channel_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Stream title",
+            "fr": "Titre du direct",
+            "de": "Stream-Titel",
+            "es": "Título del directo"
+          }
+        },
+        {
+          "key": "game",
+          "type": "string",
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie",
+            "de": "Kategorie",
+            "es": "Categoría"
+          }
+        },
+        {
+          "key": "url",
+          "type": "string",
+          "label": {
+            "en": "Channel link",
+            "fr": "Lien de la chaîne",
+            "de": "Kanal-Link",
+            "es": "Enlace del canal"
+          }
+        }
+      ]
+    },
+    {
+      "key": "stream_offline",
+      "label": {
+        "en": "Kick stream ended",
+        "fr": "Direct Kick terminé",
+        "de": "Kick-Stream beendet",
+        "es": "Directo de Kick terminado"
+      },
+      "description": {
+        "en": "A watched channel stops streaming.",
+        "fr": "Une chaîne suivie arrête son direct.",
+        "de": "Ein beobachteter Kanal beendet seinen Stream.",
+        "es": "Un canal seguido termina su directo."
+      },
+      "fields": [
+        {
+          "key": "channel",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "channel_name",
+          "type": "string",
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "duration_minutes",
+          "type": "number",
+          "label": {
+            "en": "Stream duration (min)",
+            "fr": "Durée du direct (min)",
+            "de": "Stream-Dauer (min)",
+            "es": "Duración del directo (min)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "category_changed",
+      "label": {
+        "en": "Kick category changed",
+        "fr": "Catégorie Kick changée",
+        "de": "Kick-Kategorie geändert",
+        "es": "Categoría de Kick cambiada"
+      },
+      "description": {
+        "en": "A live channel switches to another game or category.",
+        "fr": "Une chaîne en direct passe à un autre jeu ou une autre catégorie.",
+        "de": "Ein Live-Kanal wechselt zu einem anderen Spiel oder einer anderen Kategorie.",
+        "es": "Un canal en directo cambia a otro juego u otra categoría."
+      },
+      "fields": [
+        {
+          "key": "channel",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "game",
+          "type": "string",
+          "label": {
+            "en": "New category",
+            "fr": "Nouvelle catégorie",
+            "de": "Neue Kategorie",
+            "es": "Nueva categoría"
+          },
+          "description": {
+            "en": "Only when the channel switches to this category (exact name).",
+            "fr": "Seulement si la chaîne passe à cette catégorie (nom exact).",
+            "de": "Nur wenn der Kanal zu dieser Kategorie wechselt (genauer Name).",
+            "es": "Solo si el canal cambia a esta categoría (nombre exacto)."
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "channel_name",
+          "type": "string",
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "game",
+          "type": "string",
+          "label": {
+            "en": "New category",
+            "fr": "Nouvelle catégorie",
+            "de": "Neue Kategorie",
+            "es": "Nueva categoría"
+          }
+        },
+        {
+          "key": "previous_game",
+          "type": "string",
+          "label": {
+            "en": "Previous category",
+            "fr": "Catégorie précédente",
+            "de": "Vorherige Kategorie",
+            "es": "Categoría anterior"
+          }
+        },
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Stream title",
+            "fr": "Titre du direct",
+            "de": "Stream-Titel",
+            "es": "Título del directo"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "get_stream_status",
+      "label": {
+        "en": "Check a Kick channel",
+        "fr": "Vérifier une chaîne Kick",
+        "de": "Kick-Kanal prüfen",
+        "es": "Comprobar un canal de Kick"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Is this channel live right now? Any public channel, watched or not.",
+        "fr": "Cette chaîne est-elle en direct ? N'importe quelle chaîne publique, suivie ou non.",
+        "de": "Ist dieser Kanal gerade live? Jeder öffentliche Kanal, beobachtet oder nicht.",
+        "es": "¿Está este canal en directo? Cualquier canal público, seguido o no."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "key": "channel",
+          "type": "string",
+          "label": {
+            "en": "Channel name",
+            "fr": "Nom de la chaîne",
+            "de": "Kanalname",
+            "es": "Nombre del canal"
+          },
+          "placeholder": {
+            "en": "e.g. xqc",
+            "fr": "ex. xqc",
+            "de": "z. B. xqc",
+            "es": "p. ej. xqc"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "is_live",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Is live",
+            "fr": "En direct",
+            "de": "Ist live",
+            "es": "En directo"
+          }
+        },
+        {
+          "key": "channel_name",
+          "type": "string",
+          "label": {
+            "en": "Channel",
+            "fr": "Chaîne",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "viewer_count",
+          "type": "number",
+          "label": {
+            "en": "Viewers",
+            "fr": "Spectateurs",
+            "de": "Zuschauer",
+            "es": "Espectadores"
+          }
+        },
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Stream title",
+            "fr": "Titre du direct",
+            "de": "Stream-Titel",
+            "es": "Título del directo"
+          }
+        },
+        {
+          "key": "game",
+          "type": "string",
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie",
+            "de": "Kategorie",
+            "es": "Categoría"
+          }
+        },
+        {
+          "key": "uptime_minutes",
+          "type": "number",
+          "label": {
+            "en": "Live for (min)",
+            "fr": "En direct depuis (min)",
+            "de": "Live seit (min)",
+            "es": "En directo desde (min)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh_channels",
+      "label": {
+        "en": "Refresh Kick channels",
+        "fr": "Rafraîchir les chaînes Kick",
+        "de": "Kick-Kanäle aktualisieren",
+        "es": "Actualizar canales de Kick"
+      },
+      "description": {
+        "en": "Read the watched channels now, before the next refresh.",
+        "fr": "Lit les chaînes suivies maintenant, sans attendre le prochain rafraîchissement.",
+        "de": "Liest die beobachteten Kanäle jetzt, vor der nächsten Aktualisierung.",
+        "es": "Lee los canales seguidos ahora, sin esperar la próxima actualización."
+      },
+      "timeout_seconds": 30,
+      "outputs": [
+        {
+          "key": "live_count",
+          "type": "number",
+          "label": {
+            "en": "Channels live",
+            "fr": "Chaînes en direct",
+            "de": "Kanäle live",
+            "es": "Canales en directo"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "kick_channels",
+      "label": {
+        "en": "Kick channels",
+        "fr": "Chaînes Kick",
+        "de": "Kick-Kanäle",
+        "es": "Canales de Kick"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Who is live, in which category, for how many viewers, with thumbnails.",
+        "fr": "Qui est en direct, dans quelle catégorie, devant combien de spectateurs, en vignettes.",
+        "de": "Wer live ist, in welcher Kategorie, vor wie vielen Zuschauern, mit Vorschaubildern.",
+        "es": "Quién está en directo, en qué categoría, ante cuántos espectadores, con miniaturas."
+      },
+      "icon": "tv",
+      "settings": [
+        {
+          "key": "channels",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Channels shown (all if empty)",
+            "fr": "Chaînes affichées (toutes si vide)",
+            "de": "Angezeigte Kanäle (alle wenn leer)",
+            "es": "Canales mostrados (todos si vacío)"
+          }
+        },
+        {
+          "key": "only_live",
+          "type": "boolean",
+          "label": {
+            "en": "Only live channels",
+            "fr": "Seulement les chaînes en direct",
+            "de": "Nur Live-Kanäle",
+            "es": "Solo canales en directo"
+          },
+          "default": false
+        },
+        {
+          "key": "show_counter",
+          "type": "boolean",
+          "label": {
+            "en": "Show the live counter",
+            "fr": "Afficher le compteur en direct",
+            "de": "Live-Zähler anzeigen",
+            "es": "Mostrar el contador en directo"
+          },
+          "default": true
+        },
+        {
+          "key": "show_images",
+          "type": "boolean",
+          "label": {
+            "en": "Show the thumbnails",
+            "fr": "Afficher les vignettes",
+            "de": "Vorschaubilder anzeigen",
+            "es": "Mostrar las miniaturas"
+          },
+          "default": true
+        },
+        {
+          "key": "show_refresh",
+          "type": "boolean",
+          "label": {
+            "en": "Show the Refresh button",
+            "fr": "Afficher le bouton Rafraîchir",
+            "de": "Schaltfläche Aktualisieren anzeigen",
+            "es": "Mostrar el botón Actualizar"
+          },
+          "default": true
+        }
+      ],
+      "action_timeout_seconds": 20
     }
   ]
 }

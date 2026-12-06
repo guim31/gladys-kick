@@ -30,6 +30,20 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the Client ID and Client Secret of your Kick app, stored by Gladys in the
+  integration configuration (the secret as a secret field) and sent only to
+  `id.kick.com` to get an app token; the token stays in memory and is only
+  sent to `api.kick.com`;
+- `/data/kick-state.json`: the last state seen of each watched channel (live
+  or not, start time, category, title), public data only;
+- outgoing HTTPS requests to `id.kick.com`, `api.kick.com`, and to Kick's
+  image hosts (`*.kick.com`) for the widget thumbnails. Nothing listens on the
+  network.
+
+Neither the secret nor the token is ever written to the logs.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and Kick itself.
