@@ -118,6 +118,9 @@ then **Actions → Release → Run workflow**.
 - [prohand/gladys-twitch](https://github.com/prohand/gladys-twitch) (Apache-2.0):
   the model for the device, trigger and widget names and for the monitor.
 - [Kick developer documentation](https://github.com/KickEngineering/KickDevDocs).
+- Cover: Kick wordmark from
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kick_logo.svg)
+  (public domain, by Kick.com).
 
 ## License
 

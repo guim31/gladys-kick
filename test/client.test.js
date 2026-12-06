@@ -61,7 +61,7 @@ test('wrong Client Secret: KickAuthError, and the secret never appears in the me
   });
   await assert.rejects(kc.authenticate(), (err) => {
     assert.ok(err instanceof KickAuthError);
-    assert.equal(err.status, 400);
+    assert.equal(err.status, 401);
     assert.doesNotMatch(err.message, /wrong-secret/);
     return true;
   });

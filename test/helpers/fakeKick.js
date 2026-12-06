@@ -130,8 +130,12 @@ export function createFakeKick() {
           body.get('client_id') !== CLIENT_ID ||
           body.get('client_secret') !== CLIENT_SECRET
         ) {
-          // What the documentation shows for a refused request.
-          return json(400, { error: 'Invalid request' });
+          // What id.kick.com really answers to unknown credentials (read on
+          // 2026-12-06 with made-up ones).
+          return json(401, {
+            error: 'invalid_client',
+            error_description: 'Client authentication failed',
+          });
         }
         tokenCounter += 1;
         const token = `APPTOKEN${tokenCounter}`;
@@ -149,6 +153,7 @@ export function createFakeKick() {
       }
       const token = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '');
       if (!validTokens.has(token)) {
+        // What api.kick.com really answers without a valid token.
         return json(401, { data: {}, message: 'Unauthorized' });
       }
       if (kick.failWith) {
