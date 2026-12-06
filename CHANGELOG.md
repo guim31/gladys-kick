@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
 ### Added
 
 - Follow up to 50 Kick channels with the official public API (app token from
@@ -24,4 +26,5 @@ the notes of the version's GitHub Release.
 - "Test the connection" button, Kick rate limits (429) honoured, documentation
   in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-kick/commits/main
+[Unreleased]: https://github.com/guim31/gladys-kick/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-kick/releases/tag/v1.0.0
