@@ -1,61 +1,88 @@
-# Demo Devices Template
+# Kick
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+## Overview
 
-## What you get
+This integration follows the [Kick](https://kick.com) channels you choose: is the streamer live, how many viewers, which category, the stream title and when it started. Each channel becomes a Gladys device, scenes can start when a stream begins, ends or changes category, and a dashboard widget lists the channels with the thumbnail of the live stream.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+It uses the official Kick public API (read-only, public data). No Kick account is linked.
+
+Developed without a real Kick application: the tests run against a simulated API that follows the official documentation. Feedback welcome.
+
+## Prerequisites
+
+- Gladys 5.3.0 or later.
+- A Kick account with two-factor authentication turned on (Kick requires it to open the developer settings).
+- A Kick app: on kick.com, **Settings → Developer → Create app**. Any name, any redirect URL (for example `http://localhost`), no scope needed. Keep its **Client ID** and **Client Secret**.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                         | Description                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Client ID                     | Client ID of your Kick app.                                                                                   |
+| Client Secret                 | Client Secret of your Kick app (stored as a secret).                                                          |
+| Channels                      | Channels to watch, separated by commas: names (`xqc`), `@names` or `kick.com` links. 50 at most.              |
+| Refresh interval (s)          | How often Kick is read, from 120 s (default) to 3600 s.                                                       |
+| Language of the feature names | Language of the feature names and of the stream start time (French by default). Fixed when a device is added. |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+Save, then click **Test the connection**: the message says how many channels are watched and live, and names the channels Kick does not know. Then open the **Discovery** tab and add the channels you want as devices.
 
-## Actions
+## Devices
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+One device per channel, named "Kick <channel>", all features read-only:
 
-## Scenes
+| Feature      | Type           | Value                                                             |
+| ------------ | -------------- | ----------------------------------------------------------------- |
+| Live         | on/off         | 1 while the channel is streaming                                  |
+| Viewers      | counter        | current viewer count, 0 offline                                   |
+| Live for     | duration (min) | minutes since the stream started, 0 offline                       |
+| Stream title | text           | title of the current (or last) stream                             |
+| Category     | text           | category of the current (or last) stream                          |
+| Stream start | text           | start of the current (or last) stream, in the time zone of Gladys |
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+Offline, the title, the category and the start of the last stream stay displayed. A device follows its channel even if the streamer changes their channel name.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+## Widget
 
-## Dashboard
+The **Kick channels** widget shows how many channels are live and one row per channel: thumbnail of the live stream (or profile picture offline), LIVE badge, category and viewers. A tap opens the stream title and a link to the channel. A **Refresh** button reads Kick at once.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+Settings: channels shown (all if empty), only live channels, show the thumbnails, show the Refresh button. A channel added in Gladys appears under the name given there.
+
+## Scene triggers
+
+| Trigger               | When                                        | Filters               | Variables                                 |
+| --------------------- | ------------------------------------------- | --------------------- | ----------------------------------------- |
+| Kick stream started   | a watched channel goes live                 | channel, category     | channel, stream title, category, link     |
+| Kick stream ended     | a watched channel stops streaming           | channel               | channel, stream duration (min)            |
+| Kick category changed | a live channel switches to another category | channel, new category | channel, new and previous category, title |
+
+The category filter compares the exact name shown on Kick (for example `Just Chatting`). A stream already live when the integration starts does not fire "stream started"; one that started while Gladys was off does, at the first read.
+
+## Scene actions
+
+- **Check a Kick channel**: is any public channel (watched or not) live right now? Outputs: live, channel, viewers, stream title, category, live for (min). An unknown channel makes the action fail.
+- **Refresh Kick channels**: reads the watched channels at once, so the next actions of the scene see fresh values. Output: number of channels live.
+
+## Configuration action
+
+**Test the connection** checks the Client ID and Client Secret, reads the watched channels and reports in green. A refused key, an unreachable Kick, no channel or an unknown channel name are reported in red.
+
+## Refresh and Kick limits
+
+Every refresh sends one request for all the watched channels (up to 50). Kick publishes no request quota; the default two minutes stays far from any reasonable limit. If Kick answers "too many requests" (429), the integration waits for the delay Kick gives (five minutes by default) before reading again, and says so in the configuration screen. The app token is renewed automatically.
+
+Use of the API is subject to the Kick developer terms.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"Kick refused the Client ID or Client Secret"**: copy them again from Settings → Developer; a regenerated secret replaces the old one.
+- **"Unknown on Kick"**: check the channel name in the address of the channel page (`kick.com/<name>`).
+- **"Kick limits the requests"**: wait a few minutes, and raise the refresh interval if it happens often.
+- **No value on a new device**: values arrive at once when the device is added, then at every refresh.
+
+## Limits
+
+- Public data only: no chat, followers, subscriptions or events.
+- 50 channels at most.
+- A stream that starts and ends between two refreshes is not seen.
+- Kick does not give livestream ids: two streams are told apart by their start time.
+- Not affiliated with or endorsed by Kick.

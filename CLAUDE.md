@@ -31,18 +31,44 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+index.js                          SDK bootstrap only (createApp, connect, shutdown)
+src/app.js                        wiring of every SDK handler, shared with the tests
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults), channel parser
+src/i18n.js                       LANGUAGES, pick/localize, ActionFailure
+src/kick/client.js                Kick API client: app token, channels, users, livestreams, images
+src/kick/monitor.js               poll loop, states, scene triggers, status, transports, 429 pause
+src/kick/stateStore.js            last state per channel in /data/kick-state.json
+src/devices/channel.js            the channel device: features, names, states
+src/capabilities/actions.js       test_connection (manifest `actions`)
+src/capabilities/scenes.js        scene actions (manifest `scene_actions`)
+src/capabilities/widget.js        kick_channels widget + its images
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/                             node --test, SDK fake Gladys + test/helpers/fakeKick.js
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
+
+## Kick
+
+- Public API v1 (`https://api.kick.com/public/v1/`, OpenAPI at
+  `https://api.kick.com/swagger/doc.yaml`), app token by `client_credentials`
+  on `https://id.kick.com/oauth/token` (form-encoded). Kick documents
+  `expires_in` without a value: default to an hour if absent.
+- `/channels?slug=…` resolves slugs (up to 50, never mixed with
+  `broadcaster_user_id`), `/users?id=…` gives `name` and `profile_picture`,
+  `/livestreams?broadcaster_user_id=…&limit=50` lists the live ones only.
+  Everything comes in `{ data, message }`.
+- Livestreams have **no id**: a new stream is a new `started_at`.
+- Kick publishes no rate limit: a 429 pauses the reads for `Retry-After`
+  (5 min without it). Minimum interval 2 min (brief).
+- The device keys are the Twitch ones (`live`, `viewers`, `uptime`, `title`,
+  `game`) plus `started` (text, Gladys has no date type), formatted with the
+  configured `language` and the `TZ` injected by the supervisor.
+- Live thumbnails (`images.kick.com/.../720.webp`) are fetched as `480.webp`
+  first; the image key rolls every 15 min since the core caches an image one
+  hour by key. Only `https://*.kick.com` images are fetched.
+- The rest of the API needs a user token (chat, events, followers): out of
+  scope for an app token.
 
 ## Rules
 
