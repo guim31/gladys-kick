@@ -69,7 +69,7 @@ export function setup(options = {}) {
   const app = createApp(gladys, {
     stateStore: store,
     now: clock.now,
-    timeZone: 'Europe/Paris',
+    timeZone: options.timeZone ?? 'Europe/Paris',
     createClient: (credentials) => createKickClient({ ...credentials, fetch: kick.fetch }),
   });
   return { gladys, kick, store, clock, app, monitor: app.monitor };

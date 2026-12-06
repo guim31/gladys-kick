@@ -35,7 +35,7 @@ index.js                          SDK bootstrap only (createApp, connect, shutdo
 src/app.js                        wiring of every SDK handler, shared with the tests
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults), channel parser
 src/i18n.js                       LANGUAGES, pick/localize, ActionFailure
-src/kick/client.js                Kick API client: app token, channels, users, livestreams, images
+src/kick/client.js                Kick API client: app token, channels, users, images
 src/kick/monitor.js               poll loop, states, scene triggers, status, transports, 429 pause
 src/kick/stateStore.js            last state per channel in /data/kick-state.json
 src/devices/channel.js            the channel device: features, names, states
@@ -56,9 +56,13 @@ test/                             node --test, SDK fake Gladys + test/helpers/fa
   `expires_in` without a value: default to an hour if absent.
 - `/channels?slug=…` resolves slugs (up to 50, never mixed with
   `broadcaster_user_id`), `/users?id=…` gives `name` and `profile_picture`,
-  `/livestreams?broadcaster_user_id=…&limit=50` lists the live ones only.
-  Everything comes in `{ data, message }`.
-- Livestreams have **no id**: a new stream is a new `started_at`.
+  `/channels?broadcaster_user_id=…` (the poll) carries `stream.is_live`,
+  `viewer_count`, `start_time` (0001-01-01 offline), `thumbnail`, and the
+  channel's `stream_title` and `category`. **`/public/v1/livestreams` is
+  `deprecated: true`** in the OpenAPI description: not used. Everything comes
+  in `{ data, message }`; a wrong client gives 401 `invalid_client` on the
+  token endpoint, a missing token 401 `Unauthorized` (both read for real).
+- Streams have **no id**: a new stream is a new start time.
 - Kick publishes no rate limit: a 429 pauses the reads for `Retry-After`
   (5 min without it). Minimum interval 2 min (brief).
 - The device keys are the Twitch ones (`live`, `viewers`, `uptime`, `title`,

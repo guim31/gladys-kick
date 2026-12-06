@@ -11,7 +11,8 @@
 //   - a "Refresh" button.
 //
 // Per-instance settings: some channels only (empty: all of them), live
-// channels only, and switches to hide the thumbnails and the button.
+// channels only, and switches to hide the counter, the thumbnails and the
+// button.
 // A channel added in Gladys is shown under the name given there.
 // -----------------------------------------------------------------------------
 
@@ -90,11 +91,16 @@ export function formatCount(n, language) {
   return language === 'en' ? compact : compact.replace('.', ',');
 }
 
+/** `text` cut to `max` characters, an ellipsis marking the cut. */
+export function shorten(text, max) {
+  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
+}
+
 function subtitle(channel) {
   if (!channel.live) {
     return localize((language) =>
       channel.game
-        ? `${pick(language, TEXTS.offline)} · ${channel.game}`
+        ? `${pick(language, TEXTS.offline)} · ${shorten(channel.game, 45)}`
         : pick(language, TEXTS.offline),
     );
   }
@@ -103,7 +109,11 @@ function subtitle(channel) {
       channel.viewers,
       formatCount(channel.viewers, language),
     );
-    return channel.game ? `${channel.game} · ${viewers}` : viewers;
+    // The core cuts a subtitle at 60 characters: shorten the category, never
+    // the viewer count.
+    return channel.game
+      ? `${shorten(channel.game, 60 - viewers.length - 3)} · ${viewers}`
+      : viewers;
   });
 }
 
@@ -152,15 +162,16 @@ export const WIDGETS = {
       }
       const shown = selectChannels(gladys, snapshot.channels, settings);
       const liveCount = shown.filter((channel) => channel.live).length;
-      const components = [
-        {
+      const components = [];
+      if (settings.show_counter !== false) {
+        components.push({
           type: 'value',
           label: TEXTS.liveNow,
           icon: 'radio',
           value: liveCount,
           color: liveCount > 0 ? WIDGET_COLORS.SUCCESS : WIDGET_COLORS.NEUTRAL,
-        },
-      ];
+        });
+      }
       if (shown.length === 0) {
         components.push({ type: 'text', variant: 'caption', text: TEXTS.noChannel });
       } else {

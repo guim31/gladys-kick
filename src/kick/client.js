@@ -18,10 +18,11 @@
 const TOKEN_URL = 'https://id.kick.com/oauth/token';
 const API_URL = 'https://api.kick.com/public/v1/';
 
-// `/channels`, `/livestreams` and `/users` accept up to 50 ids or slugs.
+// `/channels` and `/users` accept up to 50 ids or slugs per request.
 export const MAX_IDS_PER_REQUEST = 50;
 
-const REQUEST_TIMEOUT_MS = 10_000;
+// Short enough for an action to report a failure before the core gives up.
+const REQUEST_TIMEOUT_MS = 8_000;
 const TOKEN_EARLY_RENEWAL_MS = 60_000;
 // Kick documents `expires_in` without a value: an hour when it says nothing.
 const DEFAULT_TOKEN_LIFETIME_S = 3600;
@@ -198,14 +199,12 @@ export function createKickClient({
     },
 
     /**
-     * The live streams of these broadcasters: offline channels are absent.
-     * `[{ broadcaster_user_id, slug, stream_title, category, viewer_count,
-     * started_at, thumbnail, profile_picture, ... }]`
+     * Channels by broadcaster id, with their current stream (see
+     * `liveStream`). `/public/v1/livestreams` would list the live ones only,
+     * but the OpenAPI description marks it deprecated.
      */
-    getLivestreams(broadcasterIds) {
-      return list('livestreams', 'broadcaster_user_id', broadcasterIds.map(String), [
-        ['limit', String(MAX_IDS_PER_REQUEST)],
-      ]);
+    getChannelsByIds(broadcasterIds) {
+      return list('channels', 'broadcaster_user_id', broadcasterIds.map(String));
     },
 
     /**
@@ -218,7 +217,11 @@ export function createKickClient({
       if (url.protocol !== 'https:' || !IMAGE_HOST.test(url.hostname)) {
         throw new Error(`Refusing to fetch an image from ${url.hostname}`);
       }
-      const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      // No redirect: the host check above must hold for the bytes served.
+      const response = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
       if (!response.ok) {
         throw new KickApiError(response.status, `Image download failed (${response.status})`);
       }
@@ -228,5 +231,26 @@ export function createKickClient({
       }
       return bytes.toString('base64');
     },
+  };
+}
+
+/**
+ * The live stream of a `/channels` entry, in the shape the rest of the code
+ * reads, or `null` when the channel is offline (Kick then sends a zero
+ * `start_time`, 0001-01-01, to be ignored).
+ * @returns {{ started_at: string, viewer_count: number, stream_title: string,
+ *   category: { name?: string } | null, thumbnail: string } | null}
+ */
+export function liveStream(channel) {
+  const stream = channel?.stream;
+  if (!stream?.is_live) {
+    return null;
+  }
+  return {
+    started_at: stream.start_time ?? null,
+    viewer_count: stream.viewer_count,
+    stream_title: channel.stream_title ?? '',
+    category: channel.category ?? null,
+    thumbnail: stream.thumbnail ?? '',
   };
 }

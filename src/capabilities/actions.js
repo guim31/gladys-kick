@@ -35,10 +35,10 @@ export const PARTS = {
     es: 'Kick limita las solicitudes por ahora (429): inténtelo de nuevo en unos minutos.',
   },
   unreachable: {
-    en: 'Kick cannot be reached:',
-    fr: 'Kick est injoignable :',
-    de: 'Kick ist nicht erreichbar:',
-    es: 'No se puede acceder a Kick:',
+    en: 'Kick cannot be reached, try again later.',
+    fr: 'Kick est injoignable, réessayez plus tard.',
+    de: 'Kick ist nicht erreichbar, versuch es später erneut.',
+    es: 'No se puede acceder a Kick, inténtelo más tarde.',
   },
   connected: {
     en: 'Connected to Kick.',
@@ -84,9 +84,11 @@ export function kickFailure(err) {
   if (err instanceof KickRateLimitError) {
     return new ActionFailure(PARTS.rateLimited);
   }
-  return new ActionFailure(
-    localize((language) => `${pick(language, PARTS.unreachable)} ${err.message}`),
-  );
+  // The technical detail is in English: logged, while the user reads a
+  // sentence in their language, with the HTTP status when there is one.
+  logger.warn(`Kick request failed: ${err.message}`);
+  const detail = err.status ? ` HTTP ${err.status}.` : '';
+  return new ActionFailure(localize((language) => `${pick(language, PARTS.unreachable)}${detail}`));
 }
 
 /**
@@ -104,13 +106,8 @@ async function testConnection(monitor, { config }) {
   if (!client) {
     throw new ActionFailure(PARTS.noCredentials);
   }
-  let error;
-  try {
-    await client.authenticate();
-    ({ error } = await monitor.poll());
-  } catch (err) {
-    error = err;
-  }
+  // configure() already checked the credentials (token, channel list).
+  const { error } = await monitor.poll();
   if (error) {
     throw kickFailure(error);
   }

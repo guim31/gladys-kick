@@ -45,7 +45,7 @@ Hors direct, le titre, la catégorie et le début du dernier direct restent affi
 
 Le widget **Chaînes Kick** affiche combien de chaînes sont en direct et une ligne par chaîne : vignette du direct (ou photo de profil hors direct), badge EN DIRECT, catégorie et spectateurs. Un appui ouvre le titre du direct et un lien vers la chaîne. Un bouton **Rafraîchir** lit Kick tout de suite.
 
-Réglages : chaînes affichées (toutes si vide), seulement les chaînes en direct, afficher les vignettes, afficher le bouton Rafraîchir. Une chaîne ajoutée dans Gladys apparaît sous le nom qui lui a été donné.
+Réglages : chaînes affichées (toutes si vide), seulement les chaînes en direct, afficher le compteur en direct, afficher les vignettes, afficher le bouton Rafraîchir. Une chaîne ajoutée dans Gladys apparaît sous le nom qui lui a été donné. Huit chaînes sont listées au plus, les autres sont comptées sous la liste.
 
 ## Déclencheurs de scène
 
@@ -68,7 +68,7 @@ Le filtre de catégorie compare le nom exact affiché sur Kick (par exemple `Jus
 
 ## Rafraîchissement et limites de Kick
 
-Chaque rafraîchissement envoie une seule requête pour toutes les chaînes suivies (50 au plus). Kick ne publie pas de quota de requêtes ; les deux minutes par défaut restent loin de toute limite raisonnable. Si Kick répond « trop de requêtes » (429), l'intégration attend le délai indiqué par Kick (cinq minutes par défaut) avant de relire, et l'indique dans l'écran de configuration. Le jeton d'application est renouvelé automatiquement.
+Chaque rafraîchissement envoie une seule requête à `/public/v1/channels` pour toutes les chaînes suivies (50 au plus). Kick ne publie pas de quota de requêtes ; les deux minutes par défaut restent loin de toute limite raisonnable. Si Kick répond « trop de requêtes » (429), l'intégration attend le délai indiqué par Kick (cinq minutes par défaut) avant de relire, et l'indique dans l'écran de configuration. Le jeton d'application est renouvelé automatiquement. Un direct est déclaré terminé après deux lectures de suite sans lui : « Direct terminé » arrive donc un ou deux intervalles après la fin réelle.
 
 L'usage de l'API est soumis aux conditions développeur de Kick.
 

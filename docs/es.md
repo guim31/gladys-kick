@@ -45,7 +45,7 @@ Fuera de directo, el título, la categoría y el inicio del último directo sigu
 
 El widget **Canales de Kick** muestra cuántos canales están en directo y una fila por canal: miniatura del directo (o foto de perfil fuera de directo), insignia EN DIRECTO, categoría y espectadores. Al tocarla se abren el título del directo y un enlace al canal. Un botón **Actualizar** consulta Kick al momento.
 
-Ajustes: canales mostrados (todos si vacío), solo canales en directo, mostrar las miniaturas, mostrar el botón Actualizar. Un canal añadido en Gladys aparece con el nombre que se le dio allí.
+Ajustes: canales mostrados (todos si vacío), solo canales en directo, mostrar el contador en directo, mostrar las miniaturas, mostrar el botón Actualizar. Un canal añadido en Gladys aparece con el nombre que se le dio allí. Se listan ocho canales como máximo, los demás se cuentan debajo de la lista.
 
 ## Disparadores de escena
 
@@ -68,7 +68,7 @@ El filtro de categoría compara el nombre exacto que muestra Kick (por ejemplo `
 
 ## Actualización y límites de Kick
 
-Cada actualización envía una sola solicitud para todos los canales seguidos (50 como máximo). Kick no publica ninguna cuota de solicitudes; los dos minutos por defecto quedan lejos de cualquier límite razonable. Si Kick responde «demasiadas solicitudes» (429), la integración espera el plazo indicado por Kick (cinco minutos por defecto) antes de volver a consultar, y lo indica en la pantalla de configuración. El token de aplicación se renueva automáticamente.
+Cada actualización envía una sola solicitud a `/public/v1/channels` para todos los canales seguidos (50 como máximo). Kick no publica ninguna cuota de solicitudes; los dos minutos por defecto quedan lejos de cualquier límite razonable. Si Kick responde «demasiadas solicitudes» (429), la integración espera el plazo indicado por Kick (cinco minutos por defecto) antes de volver a consultar, y lo indica en la pantalla de configuración. El token de aplicación se renueva automáticamente. Un directo se da por terminado tras dos consultas seguidas sin él: «Directo terminado» llega uno o dos intervalos después del final real.
 
 El uso de la API está sujeto a las condiciones para desarrolladores de Kick.
 

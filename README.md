@@ -51,7 +51,7 @@ also listed under the Leisure category.
 
 ```
              every poll_frequency s (default 120, minimum 120)
- Gladys  <--  monitor  -- 1 request / 50 channels -->  api.kick.com/public/v1/livestreams
+ Gladys  <--  monitor  -- 1 request / 50 channels -->  api.kick.com/public/v1/channels
    ^            |
    |            +-- publishChangedStates   (device features, changes only)
    |            +-- publishSceneEvent      (start / end / category, on transitions)
@@ -64,7 +64,9 @@ also listed under the Leisure category.
 
 The channel slugs are resolved to broadcaster ids with `/public/v1/channels`
 (and names, profile pictures with `/public/v1/users`) when the configuration
-is saved. A channel is declared offline after two answers without its stream,
+is saved. Each poll reads `/public/v1/channels` by broadcaster id, whose
+answer carries the live stream (`/public/v1/livestreams` is deprecated in the
+OpenAPI description). A channel is declared offline after two answers without its stream,
 and two streams are told apart by their start time (Kick gives livestreams no
 id). A 429 pauses the reads for the `Retry-After` delay.
 
@@ -83,7 +85,7 @@ id). A 429 pauses the reads for the `Retry-After` delay.
 │  ├─ app.js                         # wiring of the SDK handlers (shared with the tests)
 │  ├─ config.js                      # defaults, normalization, channel list parser
 │  ├─ i18n.js                        # en / fr / de / es helpers, ActionFailure
-│  ├─ kick/client.js                 # Kick API client (app token, channels, users, livestreams, images)
+│  ├─ kick/client.js                 # Kick API client (app token, channels, users, images)
 │  ├─ kick/monitor.js                # poll loop, states, scene triggers, status, 429 pause
 │  ├─ kick/stateStore.js             # last states in /data
 │  ├─ devices/channel.js             # the channel device

@@ -20,6 +20,7 @@ import { createLogger } from '@gladysassistant/integration-sdk';
 import { parseChannels } from '../config.js';
 import { uptimeMinutes } from '../devices/channel.js';
 import { ActionFailure } from '../i18n.js';
+import { liveStream } from '../kick/client.js';
 import { kickFailure } from './actions.js';
 
 const logger = createLogger({ name: 'scenes' });
@@ -62,25 +63,29 @@ export const SCENE_ACTIONS = {
       throw new ActionFailure(SCENE_TEXTS.noCredentials);
     }
     logger.info(`Scene action get_stream_status <- ${slug}`);
+    // The 429 pause holds for the scenes too: a scene in a loop must not
+    // hammer Kick while it asked to be left alone.
+    const paused = monitor.pauseError();
+    if (paused) {
+      throw kickFailure(paused);
+    }
     let channel;
-    let stream;
     try {
+      // One request: the channel answer carries its live stream.
       [channel] = await client.getChannelsBySlug([slug]);
-      if (channel) {
-        [stream] = await client.getLivestreams([channel.broadcaster_user_id]);
-      }
     } catch (err) {
       throw kickFailure(err);
     }
     if (!channel) {
       throw new ActionFailure(SCENE_TEXTS.unknownChannel);
     }
+    const stream = liveStream(channel);
     return {
       is_live: Boolean(stream),
       channel_name: channel.slug,
       viewer_count: Math.max(0, Math.round(Number(stream?.viewer_count) || 0)),
-      title: stream?.stream_title ?? channel.stream_title ?? '',
-      game: stream?.category?.name ?? channel.category?.name ?? '',
+      title: channel.stream_title ?? '',
+      game: channel.category?.name ?? '',
       uptime_minutes: stream ? uptimeMinutes(stream.started_at, now()) : 0,
     };
   },

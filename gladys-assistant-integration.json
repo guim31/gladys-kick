@@ -190,7 +190,7 @@
         "de": "Verbindung testen",
         "es": "Probar la conexión"
       },
-      "timeout_seconds": 30
+      "timeout_seconds": 45
     }
   ],
   "scene_triggers": [
@@ -432,7 +432,7 @@
         "de": "Ist dieser Kanal gerade live? Jeder öffentliche Kanal, beobachtet oder nicht.",
         "es": "¿Está este canal en directo? Cualquier canal público, seguido o no."
       },
-      "timeout_seconds": 20,
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "channel",
@@ -529,7 +529,7 @@
         "de": "Liest die beobachteten Kanäle jetzt, vor der nächsten Aktualisierung.",
         "es": "Lee los canales seguidos ahora, sin esperar la próxima actualización."
       },
-      "timeout_seconds": 20,
+      "timeout_seconds": 30,
       "outputs": [
         {
           "key": "live_count",
@@ -582,6 +582,17 @@
             "es": "Solo canales en directo"
           },
           "default": false
+        },
+        {
+          "key": "show_counter",
+          "type": "boolean",
+          "label": {
+            "en": "Show the live counter",
+            "fr": "Afficher le compteur en direct",
+            "de": "Live-Zähler anzeigen",
+            "es": "Mostrar el contador en directo"
+          },
+          "default": true
         },
         {
           "key": "show_images",

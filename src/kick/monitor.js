@@ -1,8 +1,9 @@
 // -----------------------------------------------------------------------------
 // The channel monitor: the heart of the integration.
 //
-// Every `poll_frequency` seconds, ONE request to `/public/v1/livestreams`
-// asks which of the watched channels are live (up to 50 per request). From the
+// Every `poll_frequency` seconds, ONE request to `/public/v1/channels` (by
+// broadcaster id, up to 50 per request) tells which of the watched channels
+// are live, with their stream. From the
 // answer the monitor:
 //   - publishes the states of the channel devices (only what changed);
 //   - fires the scene triggers on the transitions: stream started, stream
@@ -27,7 +28,7 @@ import {
   formatStart,
   uptimeMinutes,
 } from '../devices/channel.js';
-import { createKickClient, KickAuthError, KickRateLimitError } from './client.js';
+import { createKickClient, KickAuthError, KickRateLimitError, liveStream } from './client.js';
 
 const logger = createLogger({ name: 'monitor' });
 
@@ -104,6 +105,8 @@ export function failureMessage(err) {
  * @param {() => number} [options.now]
  * @param {string} [options.timeZone] defaults to the `TZ` the supervisor injects
  * @param {() => void} [options.onChange] called when what the widget shows changed
+ * @param {(devices: object[]) => Promise<void>} [options.onResolved] called with the
+ *   devices when a resolution that had failed finally succeeds during a poll
  */
 export function createMonitor({
   gladys,
@@ -112,6 +115,7 @@ export function createMonitor({
   now = () => Date.now(),
   timeZone = process.env.TZ,
   onChange = () => {},
+  onResolved = async () => {},
 }) {
   let config = null;
   let client = null;
@@ -126,6 +130,11 @@ export function createMonitor({
   let lastTransport = null;
   let lastPollAt = null;
   let pausedUntil = 0;
+  // The last resolution of the channel list failed (Kick down, 429, network
+  // not ready at boot): the polls retry it.
+  let needsResolve = false;
+  // Bumped by stop(): a poll already running does not re-arm the timer.
+  let generation = 0;
   // Whether the last Kick request failed: a failure that repeats is logged
   // once, and once more when Kick answers again.
   let failing = false;
@@ -146,10 +155,13 @@ export function createMonitor({
     if (key === lastStatus) {
       return;
     }
-    lastStatus = key;
-    await gladys
-      .setConnectionStatus(connected, message)
-      .catch((err) => logger.debug(`setConnectionStatus failed: ${err.message}`));
+    try {
+      await gladys.setConnectionStatus(connected, message);
+      // Remembered once Gladys has it: a failed send is tried again.
+      lastStatus = key;
+    } catch (err) {
+      logger.debug(`setConnectionStatus failed: ${err.message}`);
+    }
   }
 
   async function reportTransport(transport) {
@@ -224,7 +236,10 @@ export function createMonitor({
     return states;
   }
 
-  /** Compare one channel with what was last seen, and list the events. */
+  /**
+   * Compare one channel with what was last seen, and list the events.
+   * @returns {boolean} whether the states of the channel are to be published
+   */
   function diffChannel(entry, stream, events) {
     const { channel } = entry;
     const previous = known[channel.id];
@@ -240,7 +255,7 @@ export function createMonitor({
       // A channel seen for the first time (just added to the list) is a
       // baseline, not an event: it did not "just" start streaming. Kick gives
       // livestreams no id: the start time tells two streams apart.
-      if (previous && (!previous.live || previous.started_at !== stream.started_at)) {
+      if (previous && (!previous.live || previous.started_at !== (stream.started_at ?? null))) {
         events.push([
           SCENE_TRIGGERS.STREAM_ONLINE,
           { ...base, title: stream.stream_title ?? '', game, url: channelUrl(channel.slug) },
@@ -259,17 +274,15 @@ export function createMonitor({
         title: stream.stream_title || previous?.title || '',
       };
       entry.stream = stream;
-      if (stream.profile_picture) {
-        channel.avatarUrl = stream.profile_picture;
-      }
-      return;
+      return true;
     }
 
     if (previous?.live) {
       entry.misses += 1;
       if (entry.misses < OFFLINE_CONFIRMATIONS) {
-        // Not confirmed yet: keep showing the stream as it was.
-        return;
+        // Not confirmed yet: keep showing the stream as it was (and publish
+        // nothing, after a restart the stream is not in memory yet).
+        return false;
       }
       events.push([
         SCENE_TRIGGERS.STREAM_OFFLINE,
@@ -279,6 +292,7 @@ export function createMonitor({
     entry.misses = 0;
     entry.stream = null;
     known[channel.id] = { ...previous, live: false, started_at: null };
+    return true;
   }
 
   /** What the widget shows, to nudge it only when it changed. */
@@ -288,32 +302,52 @@ export function createMonitor({
     );
   }
 
+  /** The 429 pause still running, as the error to report, or `null`. */
+  function pauseError() {
+    return now() < pausedUntil
+      ? new KickRateLimitError(Math.ceil((pausedUntil - now()) / 1000))
+      : null;
+  }
+
   async function pollNow() {
-    if (!client || channels.size === 0) {
+    if (!client) {
       return {};
     }
-    if (now() < pausedUntil) {
+    const paused = pauseError();
+    if (paused) {
       logger.debug('Poll skipped: Kick rate limit pause');
-      return { error: new KickRateLimitError(Math.ceil((pausedUntil - now()) / 1000)) };
+      return { error: paused };
+    }
+    if (needsResolve) {
+      try {
+        await resolveNow();
+      } catch (err) {
+        return { error: err };
+      }
+      await onResolved(monitor.devices());
+    }
+    if (channels.size === 0) {
+      return {};
     }
     await loadKnown();
-    let streams;
+    let found;
     try {
-      streams = await client.getLivestreams([...channels.keys()]);
+      found = await client.getChannelsByIds([...channels.keys()]);
     } catch (err) {
       await reportFailure(err);
       return { error: err };
     }
-    const byId = new Map(streams.map((stream) => [String(stream.broadcaster_user_id), stream]));
+    const byId = new Map(found.map((raw) => [String(raw.broadcaster_user_id), liveStream(raw)]));
     const before = widgetSignature();
     const states = [];
     const events = [];
     for (const [id, entry] of channels) {
-      diffChannel(entry, byId.get(id) ?? null, events);
-      states.push(...statesOf(id, entry.stream));
+      if (diffChannel(entry, byId.get(id) ?? null, events)) {
+        states.push(...statesOf(id, entry.stream));
+      }
     }
     lastPollAt = now();
-    logger.debug(`Poll: ${byId.size} of ${channels.size} channels live`);
+    logger.debug(`Poll: ${[...byId.values()].filter(Boolean).length} of ${channels.size} live`);
 
     try {
       await gladys.publishChangedStates(states, { heartbeat: STATE_HEARTBEAT_MS });
@@ -351,6 +385,7 @@ export function createMonitor({
       return;
     }
     let found;
+    needsResolve = slugs.length > 0;
     try {
       if (slugs.length > 0) {
         found = await client.getChannelsBySlug(slugs);
@@ -371,8 +406,14 @@ export function createMonitor({
       users =
         found.length > 0 ? await client.getUsers(found.map((c) => c.broadcaster_user_id)) : [];
     } catch (err) {
+      if (err instanceof KickRateLimitError) {
+        // The next request would be refused too: pause like any 429.
+        await reportFailure(err);
+        throw err;
+      }
       logger.debug(`Kick users not read: ${err.message}`);
     }
+    needsResolve = false;
     const userById = new Map(users.map((user) => [String(user.user_id), user]));
     const resolved = new Set(found.map((c) => String(c.slug).toLowerCase()));
     unknownSlugs = slugs.filter((slug) => !resolved.has(slug));
@@ -407,9 +448,12 @@ export function createMonitor({
     if (!config) {
       return;
     }
+    const armed = generation;
     timer = setTimeout(async () => {
-      await exclusive(pollNow).catch((err) => logger.error('Poll failed', err));
-      schedule();
+      await exclusive(pollNow).catch((err) => logger.error(`Poll failed: ${err.message}`));
+      if (armed === generation) {
+        schedule();
+      }
     }, config.poll_frequency * 1000);
     // The timer alone must not keep the process alive (tests, shutdown).
     timer.unref?.();
@@ -427,6 +471,9 @@ export function createMonitor({
           config.client_id !== newConfig.client_id ||
           config.client_secret !== newConfig.client_secret;
         config = newConfig;
+        // A (re)connection or a new configuration: tell Gladys the status
+        // again, whatever was last sent.
+        lastStatus = null;
         if (credentialsChanged) {
           client = hasCredentials(config)
             ? createClient({
@@ -485,14 +532,22 @@ export function createMonitor({
 
     /** Poll now, then every `poll_frequency` seconds. */
     async start() {
-      await monitor.poll();
-      schedule();
+      try {
+        await monitor.poll();
+      } finally {
+        // Whatever happened to the first poll, the loop runs.
+        schedule();
+      }
     },
 
     stop() {
+      generation += 1;
       clearTimeout(timer);
       timer = null;
     },
+
+    /** The 429 pause still running, as a KickRateLimitError, or `null`. */
+    pauseError,
 
     /** The Kick client of the current credentials, `null` without them. */
     client() {

@@ -45,6 +45,14 @@ export function createApp(gladys, options = {}) {
     now,
     timeZone: options.timeZone,
     onChange: nudgeWidgets,
+    // The resolution failed when the configuration was applied (Kick down at
+    // boot, 429) and a later poll succeeded: the devices appear now.
+    onResolved: async (devices) => {
+      await gladys
+        .publishDiscoveredDevices(devices)
+        .catch((err) => logger.warn(`publishDiscoveredDevices failed: ${err.message}`));
+      nudgeWidgets();
+    },
   });
 
   // Apply a configuration: resolve the channels, publish them as devices,
@@ -60,8 +68,8 @@ export function createApp(gladys, options = {}) {
       // next save, scan or reconnection tries again.
       logger.error(`Cannot apply the configuration: ${err.message}`);
     }
-    // The loop runs even after a failed resolution: it does nothing without
-    // channels, and a transient failure must not stop the reads for good.
+    // The loop runs even after a failed resolution: its polls retry it, and a
+    // transient failure must not stop the reads for good.
     await monitor.start();
     nudgeWidgets();
   }

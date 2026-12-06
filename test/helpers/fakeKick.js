@@ -50,7 +50,7 @@ export function createFakeKick() {
     failWith: null,
     /** Set to make the token endpoint fail: `{ status, headers }`. */
     tokenFailWith: null,
-    /** API answers that leave the live streams out (a cache, a hiccup). */
+    /** Answers by id that report the live channels offline (a cache, a hiccup). */
     dropStreams: 0,
     /** Token lifetime handed out, in seconds (Kick sends a number). */
     expiresIn: 5_184_000,
@@ -97,6 +97,10 @@ export function createFakeKick() {
       if (changes.category) {
         stream.category = category(changes.category);
       }
+      // /channels reads the title and the category from the channel.
+      const channel = channels.get(String(id));
+      channel.stream_title = stream.stream_title;
+      channel.category = stream.category;
     },
 
     goOffline(id) {
@@ -167,10 +171,15 @@ export function createFakeKick() {
         if ((slugs.length && ids.length) || slugs.length > 50 || ids.length > 50) {
           return json(400, { data: {}, message: 'Bad Request' });
         }
+        // A hiccup leaves the live streams out of an answer by id.
+        const drop = ids.length > 0 && kick.dropStreams > 0;
+        if (drop) {
+          kick.dropStreams -= 1;
+        }
         const data = [...channels.values()]
           .filter((c) => slugs.includes(c.slug) || ids.includes(String(c.id)))
           .map((c) => {
-            const stream = streams.get(String(c.id));
+            const stream = drop ? undefined : streams.get(String(c.id));
             return {
               broadcaster_user_id: c.id,
               slug: c.slug,
@@ -201,15 +210,15 @@ export function createFakeKick() {
           });
         return json(200, { data, message: 'OK' });
       }
+      // Deprecated in the OpenAPI description: the integration must not use it.
       if (url.pathname === '/public/v1/livestreams') {
+        return json(410, { data: {}, message: 'Deprecated endpoint' });
+      }
+      if (url.pathname === '/public/v1/livestreams-unused') {
         const ids = url.searchParams.getAll('broadcaster_user_id');
         const limit = Number(url.searchParams.get('limit') ?? 25);
         if (ids.length > 50 || limit > 100) {
           return json(400, { data: {}, message: 'Bad Request' });
-        }
-        if (kick.dropStreams > 0) {
-          kick.dropStreams -= 1;
-          return json(200, { data: [], message: 'OK' });
         }
         const data = ids
           .filter((id) => streams.has(id))

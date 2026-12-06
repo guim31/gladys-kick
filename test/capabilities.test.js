@@ -175,16 +175,16 @@ test('widget settings: chosen channels, live only, thumbnails and button hidden'
   const {
     data: { content: data },
   } = await gladys.fake.widgetGet('kick_channels', {
-    settings: { only_live: true, show_images: false, show_refresh: false },
+    settings: { only_live: true, show_images: false, show_refresh: false, show_counter: false },
     language: 'en',
   });
   assert.deepEqual(
     data.components.map((c) => c.type),
-    ['value', 'card-list'],
+    ['card-list'],
   );
-  assert.equal(data.components[1].items.length, 1);
-  assert.equal(data.components[1].items[0].title, 'Bob');
-  assert.equal(data.components[1].items[0].image, undefined);
+  assert.equal(data.components[0].items.length, 1);
+  assert.equal(data.components[0].items[0].title, 'Bob');
+  assert.equal(data.components[0].items[0].image, undefined);
 
   const chosen = await gladys.fake.widgetGet('kick_channels', {
     settings: { channels: [DEVICE] },
@@ -219,4 +219,31 @@ test('widget: the content keys stay in sync with the devices', async (t) => {
   const { data } = await gladys.fake.widgetGet('kick_channels', { settings: {} });
   const externalIds = gladys.fake.discoveredDevices.map((d) => d.external_id);
   assert.equal(data.content.components[1].items.length, externalIds.length);
+});
+
+test('widget: a long category is shortened, the viewer count stays', async (t) => {
+  const kick = twoChannels();
+  const long = 'A very long category name that goes on and on forever and ever';
+  kick.goLive(1001, { viewer_count: 123456 });
+  kick.update(1001, { category: long });
+  const { gladys, app } = await start({ kick });
+  t.after(app.stop);
+  const { data } = await gladys.fake.widgetGet('kick_channels', { settings: {} });
+  for (const text of Object.values(data.content.components[1].items[0].subtitle)) {
+    assert.ok(text.length <= 60, text);
+    assert.match(text, /123[.,]5k/);
+  }
+});
+
+test('get_stream_status respects the 429 pause', async (t) => {
+  const { gladys, kick, monitor, app } = await start();
+  t.after(app.stop);
+  kick.failWith = { status: 429, headers: { 'Retry-After': '300' } };
+  await monitor.poll();
+  kick.failWith = null;
+  const before = kick.requests.length;
+  const ack = await gladys.fake.sceneAction('get_stream_status', { channel: 'alice' });
+  assert.equal(ack.success, false);
+  assert.match(ack.error.fr, /429/);
+  assert.equal(kick.requests.length, before);
 });

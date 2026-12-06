@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryStore, sceneEvents, start, twoChannels } from './helpers/setup.js';
+import { createMemoryStore, sceneEvents, setup, start, twoChannels } from './helpers/setup.js';
 import { OFFLINE_CONFIRMATIONS, SCENE_TRIGGERS } from '../src/kick/monitor.js';
 
 const DEVICE = 'ext:kick:channel:1001';
@@ -287,4 +287,56 @@ test('onPoll is only a fallback: skipped right after a timer read', async (t) =>
   const ack = await gladys.fake.poll(gladys.fake.discoveredDevices[0]);
   assert.equal(ack.success, true);
   assert.equal(kick.requests.length, before);
+});
+
+test('a resolution that failed at boot is retried by the polls, then the devices appear', async (t) => {
+  const kick = twoChannels();
+  kick.failWith = { status: 429, headers: { 'Retry-After': '60' } };
+  const { gladys, monitor, clock, app } = await start({ kick });
+  t.after(app.stop);
+  assert.deepEqual(gladys.fake.discoveredDevices, []);
+  kick.failWith = null;
+  clock.advance(61_000);
+  assert.deepEqual(await monitor.poll(), {});
+  assert.equal(gladys.fake.discoveredDevices.length, 2);
+  assert.equal(gladys.fake.lastState(`${DEVICE}:live`), 0);
+});
+
+test('an unknown time zone neither breaks the poll nor stops the loop', async (t) => {
+  const kick = twoChannels();
+  kick.goLive(1001, { started_at: '2026-12-06T19:00:00Z' });
+  const ctx = setup({ kick, config: { channels: 'alice' }, timeZone: ':Not/AZone' });
+  await ctx.gladys.connect();
+  t.after(ctx.app.stop);
+  assert.equal(ctx.gladys.fake.lastState(`${DEVICE}:live`), 1);
+  assert.ok(ctx.gladys.fake.lastState(`${DEVICE}:started`));
+});
+
+test('after a restart, a stream missing from the first answer does not flap to offline', async (t) => {
+  const store = createMemoryStore();
+  const kick = twoChannels();
+  kick.goLive(1001, { started_at: '2026-12-06T19:00:00Z', viewer_count: 5 });
+  (await start({ kick, store })).app.stop();
+  kick.dropStreams = 1;
+  const second = await start({ kick, store });
+  t.after(second.app.stop);
+  assert.equal(second.gladys.fake.lastState(`${DEVICE}:live`), undefined, 'nothing published yet');
+  await second.monitor.poll();
+  assert.equal(second.gladys.fake.lastState(`${DEVICE}:live`), 1);
+  assert.deepEqual(sceneEvents(second.gladys), []);
+});
+
+test('stop() during a poll does not re-arm the timer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { kick, app } = await start();
+  t.after(app.stop);
+  const before = kick.requests.length;
+  t.mock.timers.tick(120_000);
+  app.stop();
+  for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  const afterFirst = kick.requests.length;
+  assert.ok(afterFirst > before, 'the timer poll ran');
+  t.mock.timers.tick(240_000);
+  for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(kick.requests.length, afterFirst, 'no poll after stop()');
 });

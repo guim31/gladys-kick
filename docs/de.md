@@ -45,7 +45,7 @@ Offline bleiben Titel, Kategorie und Beginn des letzten Streams angezeigt. Ein G
 
 Das Widget **Kick-Kanäle** zeigt, wie viele Kanäle live sind, und eine Zeile pro Kanal: Vorschaubild des Streams (oder Profilbild offline), LIVE-Abzeichen, Kategorie und Zuschauer. Ein Tippen öffnet den Stream-Titel und einen Link zum Kanal. Eine Schaltfläche **Aktualisieren** fragt Kick sofort ab.
 
-Einstellungen: angezeigte Kanäle (alle wenn leer), nur Live-Kanäle, Vorschaubilder anzeigen, Schaltfläche Aktualisieren anzeigen. Ein in Gladys hinzugefügter Kanal erscheint unter dem dort vergebenen Namen.
+Einstellungen: angezeigte Kanäle (alle wenn leer), nur Live-Kanäle, Live-Zähler anzeigen, Vorschaubilder anzeigen, Schaltfläche Aktualisieren anzeigen. Ein in Gladys hinzugefügter Kanal erscheint unter dem dort vergebenen Namen. Höchstens acht Kanäle werden aufgelistet, die übrigen unter der Liste gezählt.
 
 ## Szenen-Auslöser
 
@@ -68,7 +68,7 @@ Der Kategorie-Filter vergleicht den genauen Namen, den Kick anzeigt (zum Beispie
 
 ## Aktualisierung und Kick-Grenzen
 
-Jede Aktualisierung sendet eine einzige Anfrage für alle beobachteten Kanäle (höchstens 50). Kick veröffentlicht kein Anfragekontingent; die standardmäßigen zwei Minuten bleiben weit von jeder vernünftigen Grenze entfernt. Antwortet Kick mit „zu viele Anfragen“ (429), wartet die Integration die von Kick genannte Zeit (standardmäßig fünf Minuten), bevor sie wieder abfragt, und zeigt das im Konfigurationsbildschirm an. Das App-Token wird automatisch erneuert.
+Jede Aktualisierung sendet eine einzige Anfrage an `/public/v1/channels` für alle beobachteten Kanäle (höchstens 50). Kick veröffentlicht kein Anfragekontingent; die standardmäßigen zwei Minuten bleiben weit von jeder vernünftigen Grenze entfernt. Antwortet Kick mit „zu viele Anfragen“ (429), wartet die Integration die von Kick genannte Zeit (standardmäßig fünf Minuten), bevor sie wieder abfragt, und zeigt das im Konfigurationsbildschirm an. Das App-Token wird automatisch erneuert. Ein Stream gilt erst nach zwei Abfragen in Folge ohne ihn als beendet: „Stream beendet“ kommt also ein bis zwei Intervalle nach dem echten Ende.
 
 Die Nutzung der API unterliegt den Entwicklerbedingungen von Kick.
 

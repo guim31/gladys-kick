@@ -10,6 +10,7 @@ import {
   DEFAULT_RETRY_AFTER_S,
   KickAuthError,
   KickRateLimitError,
+  liveStream,
   MAX_IMAGE_BYTES,
   parseRetryAfter,
 } from '../src/kick/client.js';
@@ -37,10 +38,17 @@ test('resolves channels by slug and reads their live streams with one app token'
       [1002, 'bob'],
     ],
   );
-  const streams = await kc.getLivestreams([1001, 1002]);
+  const byId = await kc.getChannelsByIds([1001, 1002]);
   assert.deepEqual(
-    streams.map((s) => [s.broadcaster_user_id, s.stream_title, s.viewer_count]),
-    [[1002, 'Live!', 3]],
+    byId.map((c) => [
+      c.broadcaster_user_id,
+      liveStream(c)?.stream_title,
+      liveStream(c)?.viewer_count,
+    ]),
+    [
+      [1001, undefined, undefined],
+      [1002, 'Live!', 3],
+    ],
   );
   const users = await kc.getUsers([1001]);
   assert.equal(users[0].name, 'Alice');
@@ -48,7 +56,7 @@ test('resolves channels by slug and reads their live streams with one app token'
   assert.equal(tokenRequests.length, 1, 'the token is reused');
   assert.match(
     kick.requests.at(-2).url,
-    /livestreams\?broadcaster_user_id=1001&broadcaster_user_id=1002&limit=50/,
+    /channels\?broadcaster_user_id=1001&broadcaster_user_id=1002$/,
   );
 });
 
@@ -95,7 +103,7 @@ test('429 on the API or on the token endpoint: KickRateLimitError with the delay
   const kick = twoChannels();
   const kc = client(kick);
   kick.failWith = { status: 429, headers: { 'Retry-After': '42' } };
-  await assert.rejects(kc.getLivestreams([1001]), (err) => {
+  await assert.rejects(kc.getChannelsByIds([1001]), (err) => {
     assert.ok(err instanceof KickRateLimitError);
     assert.equal(err.retryAfter, 42);
     return true;
@@ -126,8 +134,8 @@ test('more than 50 channels are read in several requests', async () => {
     kick.goLive(i);
     ids.push(i);
   }
-  const streams = await client(kick).getLivestreams(ids);
-  assert.equal(streams.length, 60);
+  const found = await client(kick).getChannelsByIds(ids);
+  assert.equal(found.filter(liveStream).length, 60);
 });
 
 test('images: only https Kick hosts, at most the size the core accepts', async () => {
@@ -142,4 +150,39 @@ test('images: only https Kick hosts, at most the size the core accepts', async (
   const big = 'https://images.kick.com/video_thumbnails/alice/AbCdEf/1080.webp';
   kick.setImage(big, Buffer.alloc(MAX_IMAGE_BYTES + 1));
   await assert.rejects(kc.fetchImage(big), /too large/);
+});
+
+test('liveStream: the stream of a live channel, null offline (zero start time ignored)', () => {
+  // A /channels entry as the OpenAPI description shows it, anonymized.
+  const live = {
+    broadcaster_user_id: 123,
+    slug: 'john-doe',
+    stream_title: 'My first stream',
+    category: { id: 101, name: 'Old School Runescape', thumbnail: '' },
+    stream: { is_live: true, start_time: '2026-12-06T19:00:00Z', viewer_count: 67, thumbnail: 't' },
+  };
+  assert.deepEqual(liveStream(live), {
+    started_at: '2026-12-06T19:00:00Z',
+    viewer_count: 67,
+    stream_title: 'My first stream',
+    category: live.category,
+    thumbnail: 't',
+  });
+  const offline = { ...live, stream: { is_live: false, start_time: '0001-01-01T00:00:00Z' } };
+  assert.equal(liveStream(offline), null);
+  assert.equal(liveStream({}), null);
+});
+
+test('images: a redirect is not followed', async () => {
+  const calls = [];
+  const kc = createKickClient({
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    fetch: async (url, init) => {
+      calls.push(init.redirect);
+      return new Response('x');
+    },
+  });
+  await kc.fetchImage('https://files.kick.com/a.webp');
+  assert.deepEqual(calls, ['error']);
 });

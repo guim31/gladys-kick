@@ -45,7 +45,7 @@ Offline, the title, the category and the start of the last stream stay displayed
 
 The **Kick channels** widget shows how many channels are live and one row per channel: thumbnail of the live stream (or profile picture offline), LIVE badge, category and viewers. A tap opens the stream title and a link to the channel. A **Refresh** button reads Kick at once.
 
-Settings: channels shown (all if empty), only live channels, show the thumbnails, show the Refresh button. A channel added in Gladys appears under the name given there.
+Settings: channels shown (all if empty), only live channels, show the live counter, show the thumbnails, show the Refresh button. A channel added in Gladys appears under the name given there. Eight channels are listed at most, the others are counted below the list.
 
 ## Scene triggers
 
@@ -68,7 +68,7 @@ The category filter compares the exact name shown on Kick (for example `Just Cha
 
 ## Refresh and Kick limits
 
-Every refresh sends one request for all the watched channels (up to 50). Kick publishes no request quota; the default two minutes stays far from any reasonable limit. If Kick answers "too many requests" (429), the integration waits for the delay Kick gives (five minutes by default) before reading again, and says so in the configuration screen. The app token is renewed automatically.
+Every refresh sends one request to `/public/v1/channels` for all the watched channels (up to 50). Kick publishes no request quota; the default two minutes stays far from any reasonable limit. If Kick answers "too many requests" (429), the integration waits for the delay Kick gives (five minutes by default) before reading again, and says so in the configuration screen. The app token is renewed automatically. A stream is declared ended after two reads in a row without it, so "stream ended" arrives one or two intervals after the real end.
 
 Use of the API is subject to the Kick developer terms.
 

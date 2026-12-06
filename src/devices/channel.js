@@ -167,11 +167,18 @@ export function formatStart(startedAt, language, timeZone) {
   if (Number.isNaN(started)) {
     return '';
   }
-  return new Intl.DateTimeFormat(pick(language, LOCALES), {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    ...(timeZone ? { timeZone } : {}),
-  }).format(new Date(started));
+  const format = (zone) =>
+    new Intl.DateTimeFormat(pick(language, LOCALES), {
+      dateStyle: 'short',
+      timeStyle: 'short',
+      ...(zone ? { timeZone: zone } : {}),
+    }).format(new Date(started));
+  try {
+    return format(timeZone);
+  } catch {
+    // A `TZ` Intl does not know: the process default rather than nothing.
+    return format(undefined);
+  }
 }
 
 /**
